@@ -1,0 +1,22 @@
+{
+  "mode": "simulated",
+  "protocol": "fixed SVM hyperparameters; held-out source groups",
+  "results": {
+    "30": {
+      "samples": 6,
+      "positive_rate_on_non_whatsapp_jpeg": 1.0
+    },
+    "50": {
+      "samples": 6,
+      "positive_rate_on_non_whatsapp_jpeg": 1.0
+    },
+    "70": {
+      "samples": 6,
+      "positive_rate_on_non_whatsapp_jpeg": 0.6666666666666666
+    },
+    "90": {
+      "samples": 6,
+      "positive_rate_on_non_whatsapp_jpeg": 0.0
+    }
+  }
+}

@@ -1,0 +1,1 @@
+{"schema_version":2,"patch_size":256,"max_patches":9,"align_grid":8,"glcm_levels":32,"glcm_distances":[1,2,4],"glcm_angles_degrees":[0,45,90,135],"histogram_bins":32,"local_entropy_window":9,"gaussian_kernel":3,"dct_level_shift":128,"dct_low_sum_max":3,"dct_medium_sum_max":7,"dct_zero_threshold":1.0,"epsilon":1e-9}

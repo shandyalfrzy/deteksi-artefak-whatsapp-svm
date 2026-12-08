@@ -10,10 +10,11 @@ from functools import lru_cache
 import numpy as np
 from fastapi import FastAPI, File, HTTPException, UploadFile, Query
 from fastapi.responses import Response
+from pydantic import BaseModel, ConfigDict
 from skimage.metrics import structural_similarity, peak_signal_noise_ratio
 from .processing import process
 from fastapi.middleware.cors import CORSMiddleware
-from .features import decode_image, extract
+from .features import decode_image, extract_cached as extract
 
 ROOT = Path(__file__).resolve().parents[2]
 MODE = os.environ.get("DATASET_MODE", "real")
@@ -23,6 +24,18 @@ app = FastAPI(title="TracePix API", version="0.1.0")
 app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:3000", "http://127.0.0.1:3000"],
                    allow_methods=["GET", "POST"], allow_headers=["*"])
 DISCLAIMER = "Hasil analisis menunjukkan kemiripan karakteristik kompresi berdasarkan dataset penelitian. Hasil ini bukan bukti mutlak bahwa citra berasal dari WhatsApp, telah dimanipulasi, atau merupakan dokumen palsu."
+
+
+class AnalysisResponse(BaseModel):
+    model_config = ConfigDict(extra='allow')
+    width: int
+    height: int
+    features: dict[str, float]
+    prediction: dict | None
+    disclaimer: str
+    mode: str
+    model: str
+    processing_ms: float
 
 
 async def read_image(file: UploadFile):
@@ -57,7 +70,7 @@ def dataset():
     return {"status": "available", "mode": MODE, "images": len(rows), "pairs": len({r["source_id"] for r in rows}), "rows": rows}
 
 
-@app.post("/api/v1/analyze")
+@app.post("/api/v1/analyze", response_model=AnalysisResponse)
 async def analyze(file: UploadFile = File(...), model: str = Query("svm")):
     if model not in {"svm", "knn", "random_forest"}:
         raise HTTPException(422, "Model tidak didukung")
@@ -125,8 +138,9 @@ def research(kind: str):
     return {"status": "available", "mode": MODE, "data": json.loads(path.read_text())} if path.exists() else {"status": "missing", "mode": MODE, "message": "Jalankan eksperimen untuk menghasilkan artefak ini."}
 
 
-@app.post("/api/v1/export/{kind}")
-async def export(kind: str, file: UploadFile = File(...), format: str = Query("json")):
+@app.post("/api/v1/export/analysis")
+@app.post("/api/v1/export/features")
+async def export(file: UploadFile = File(...), format: str = Query("json"), kind: str = "analysis"):
     if kind not in {"analysis", "features"} or format not in {"json", "csv"}:
         raise HTTPException(422, "Pilih analysis/features dan json/csv")
     result = await analyze(file, "svm")

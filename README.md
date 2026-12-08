@@ -46,4 +46,81 @@ Di folder backend: `pytest`. Di folder frontend: `npm run lint` dan `npm run bui
 
 ## Batasan
 
-Repo ini belum menyertakan dataset, model terlatih, metrik, atau tangkapan layar aplikasi. Python 3.11 diperlukan untuk menjalankan tes backend. Citra maksimum 20 MB, 40 megapiksel, dan minimal 64 piksel pada tiap sisi. Lihat [metodologi](docs/methodology.md) dan [PRD](PRD.md).
+Eksperimen primer memerlukan pasangan WhatsApp asli yang dikumpulkan manual. Implementasi dan pengujian saat ini menggunakan Python 3.12; instalasi native ditargetkan Python 3.11+, dan Docker memakai 3.11. Citra maksimum 20 MB, 40 megapiksel, dan minimal 64 piksel pada tiap sisi. Lihat [metodologi](docs/methodology.md) dan [PRD](PRD.md).
+
+## Demonstrasi lengkap tanpa data WhatsApp asli
+
+Dari root dengan environment backend aktif:
+
+```powershell
+python -m research.scripts.simulate_compression --count 30 --seed 42
+python -m research.scripts.pipeline train --mode simulated
+python -m research.scripts.experiments ablation --mode simulated
+python -m research.scripts.experiments robustness --mode simulated
+$env:DATASET_MODE='simulated'
+python -m uvicorn app.main:app --app-dir backend --host 127.0.0.1 --port 8000
+```
+
+Linux: `export DATASET_MODE=simulated` sebelum menjalankan backend. Jangan jalankan dua backend pada port sama. UI harus menampilkan **SIMULATION MODE**. Mode default adalah `real` dan tidak otomatis memakai data simulasi. Angka dari gambar sintetis bukan kinerja deteksi WhatsApp. Dataset, model biner, dan output besar dihasilkan secara lokal dan diabaikan Git; jalankan ulang perintah di atas setelah clone.
+
+## Halaman aplikasi
+
+| Rute | Kegunaan |
+|---|---|
+| `/` | Pengantar dan analisis cepat |
+| `/analyzer` | Unggah citra, pilih SVM/KNN/Random Forest, fitur, hasil, ekspor JSON/CSV |
+| `/lab` | Preview RGB/gray, Gaussian, residual, Laplacian, entropi, histogram, heatmap GLCM/DCT, kontrol parameter dan unduh PNG |
+| `/compare` | Perbedaan fitur, MSE/PSNR/SSIM jika dimensi sama |
+| `/dataset` | Manifest aktual, pencarian dan pagination |
+| `/performance` | Metrik, confusion matrix, ROC, ablation dan robustness |
+| `/methodology` | Penjelasan metode dalam Bahasa Indonesia |
+
+![Processing Lab dari aplikasi yang dijalankan](docs/screenshots/lab.png)
+
+## Struktur proyek
+
+```text
+backend/app/           dekode, fitur, scientific processing, API
+backend/tests/         tes fitur dan endpoint
+frontend/app/          halaman Next.js dan grafik
+frontend/tests/        tes browser Playwright
+dataset/               master, reference, whatsapp, simulated, manifest
+data/features/         tabel fitur per mode (generated)
+data/splits/           pembagian kelompok sumber
+models/real/           artefak model asli (generated)
+models/simulated/      artefak simulasi (generated)
+outputs/               evaluasi, ablation, robustness (generated)
+research/scripts/      CLI persiapan, validasi, pelatihan dan eksperimen
+research/notebooks/    notebook lokal/Colab
+docs/                  metodologi, API, arsitektur, referensi, panduan presentasi
+scripts/               setup/start/train Windows dan Linux
+```
+
+## Pengumpulan dan pengulangan eksperimen asli
+
+1. Simpan PNG master DIV2K di `dataset/source/`.
+2. Jalankan `python -m research.scripts.prepare_dataset --count 300 --seed 42`.
+3. Kirim JPEG referensi melalui WhatsApp standar tanpa HD/dokumen. Simpan citra diterima sebagai `dataset/whatsapp/<source_id>.jpg`.
+4. Jalankan `python -m research.scripts.build_manifest`; isi versi WhatsApp, perangkat, tanggal sesuai catatan pengumpulan pada manifest.
+5. Jalankan `python -m research.scripts.validate_dataset`, `python -m research.scripts.extract_features`, `python -m research.scripts.create_splits`, `python -m research.scripts.train_models`, dan `python -m research.scripts.evaluate_models`.
+6. Jalankan `python -m research.scripts.ablation_study` dan `python -m research.scripts.robustness_test`.
+
+Skema fitur dan nama fitur diekspor bersama model. Train/validation/test dibagi berdasarkan source_id, bukan gambar individual. Kumpulan parameter dipilih pada train dengan GroupKFold; metrik test tidak dipakai untuk tuning. Semua keluaran dilaporkan sebagaimana dihitung.
+
+## Docker dan skrip
+
+`docker compose up --build` menjalankan dua layanan di loopback. Dataset/model/output dipasang sebagai volume. Gunakan `DATASET_MODE=simulated` pada environment Compose untuk demo setelah menghasilkan artefak. Dockerfile disediakan; build Docker belum diuji pada sesi pengembangan ini.
+
+Windows: `scripts\setup.bat`, `scripts\start.bat`, `scripts\train.bat`. Python dan Node harus tersedia di PATH. Linux: `sh scripts/setup.sh`, `sh scripts/start.sh`, `sh scripts/train.sh`. Jika port terpakai, hentikan proses sebelumnya atau jalankan Uvicorn dengan port lain lalu atur `NEXT_PUBLIC_API_BASE_URL` pada `frontend/.env.local`.
+
+## Notebook dan Colab
+
+Buka `research/notebooks/TracePix_Research.ipynb` dari root proyek. Di Colab, clone repo, `%cd` ke root dan instal requirements. Letakkan dataset di direktori yang dikonfigurasi; Google Drive dapat dipasang secara opsional. Notebook memanggil engine backend dan CLI yang sama. Notebook berhasil dieksekusi end-to-end pada mode simulasi; ulangi dengan `python -m research.scripts.verify_notebook` setelah `pip install -r research/requirements.txt`. Docker belum diuji karena engine Docker Desktop tidak aktif.
+
+## Verifikasi dan troubleshooting
+
+Backend: `cd backend; python -m pytest -q`. Browser: jalankan backend simulasi dan hasilkan 30 pasangan sesuai perintah demo, lalu `cd frontend; npx playwright install chromium; npx playwright test`. Lint/build: `npm run lint`, `npm run build`. Pengujian mencakup citra konstan, skema fitur beda ukuran, upload invalid, perbandingan identik, kontrol lab, ekspor, grouped split, navigasi, tema, dan upload browser ke backend nyata.
+
+Jika muncul **Backend offline**, cek Uvicorn dan URL API. Jika prediksi null, model untuk mode aktif belum dilatih. Jika skema model tidak sesuai, ekstrak dan latih ulang dengan versi kode yang sama. Gunakan `backend/requirements-lock.txt` untuk versi yang diuji pada Python 3.12; Python 3.11 dapat memerlukan versi kompatibel dari `requirements.txt`.
+
+PSNR identik dilaporkan sebagai ∞ di UI, null di JSON agar respons tetap valid. Citra berbeda dimensi tidak di-resize otomatis untuk metrik kualitas. Peta lab memakai patch native tengah, bukan seluruh resolusi. Perubahan orientasi EXIF dapat mengubah fase grid JPEG. Keterbatasan eksperimen ada pada [catatan riset](docs/research_notes.md).

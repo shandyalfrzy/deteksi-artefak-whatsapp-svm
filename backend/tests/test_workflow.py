@@ -23,6 +23,8 @@ def test_identical_comparison_and_export():
     data = client.post('/api/v1/compare', files=files).json()
     assert data['identical'] and data['ssim'] == 1 and data['mse'] == 0
     assert all(v == 0 for v in data['difference'].values())
+    exported = client.post('/api/v1/export/comparison', files=files)
+    assert exported.status_code == 200 and exported.json()['identical']
     response = client.post('/api/v1/export/features?format=csv', files={'file': ('a.png', sample_bytes())})
     assert response.status_code == 200 and 'feature,value' in response.text
     assert client.post('/api/v1/analyze?model=invalid', files={'file': ('a.png', sample_bytes())}).status_code == 422

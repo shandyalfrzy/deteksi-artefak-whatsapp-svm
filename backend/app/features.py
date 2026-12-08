@@ -8,6 +8,7 @@ from PIL import Image, ImageOps, UnidentifiedImageError
 from scipy.stats import kurtosis, skew
 from scipy.fft import dctn
 from skimage.feature import graycomatrix, graycoprops
+import hashlib
 
 MAX_PIXELS = 40_000_000
 MIN_SIDE = 64
@@ -91,6 +92,9 @@ def extract_patch(rgb: np.ndarray) -> dict[str, float]:
     mid = coeff[:, (band > 3) & (band <= 7)]
     high = coeff[:, band > 7]
     energies = [float(np.mean(v ** 2)) for v in (low, mid, high)]
+    for u, v in [(0, 1), (1, 0), (1, 1), (2, 2), (3, 3)]:
+        out[f"dct_coefficient_{u}_{v}_mean"] = float(np.mean(coeff[:, u, v]))
+        out[f"dct_coefficient_{u}_{v}_std"] = float(np.std(coeff[:, u, v]))
     out.update(dct_ac_abs_mean=float(np.mean(np.abs(ac))), dct_ac_std=float(np.std(ac)),
                dct_low_energy=energies[0], dct_mid_energy=energies[1],
                dct_high_energy=energies[2], dct_high_low_ratio=energies[2] / (energies[0] + 1e-9),
@@ -119,4 +123,21 @@ def extract(rgb: np.ndarray) -> dict[str, float]:
         values = np.array([sample[key] for sample in samples], dtype=float)
         result[f"{key}_patch_mean"] = float(np.nan_to_num(values.mean()))
         result[f"{key}_patch_std"] = float(np.nan_to_num(values.std()))
+    result['entropy_global_gray'] = entropy(cv2.cvtColor(rgb, cv2.COLOR_RGB2GRAY))
+    for c, label in enumerate('rgb'):
+        result[f'entropy_global_{label}'] = entropy(rgb[:, :, c])
     return result
+
+
+def extract_cached(rgb: np.ndarray) -> dict[str, float]:
+    """Small bounded in-memory cache; no uploaded pixels persisted to disk."""
+    digest = hashlib.sha256(rgb.tobytes()).hexdigest()
+    key = (digest, rgb.shape, 'tracepix-fixed-schema-v2')
+    if key not in _FEATURE_CACHE:
+        if len(_FEATURE_CACHE) >= 16:
+            _FEATURE_CACHE.pop(next(iter(_FEATURE_CACHE)))
+        _FEATURE_CACHE[key] = extract(rgb)
+    return dict(_FEATURE_CACHE[key])
+
+
+_FEATURE_CACHE: dict = {}

@@ -1,0 +1,50 @@
+{
+  "mode": "simulated",
+  "protocol": "fixed SVM hyperparameters; held-out source groups",
+  "results": {
+    "all": {
+      "test_accuracy": 0.8333333333333334,
+      "feature_count": 318
+    },
+    "glcm": {
+      "test_accuracy": 0.6666666666666666,
+      "feature_count": 24
+    },
+    "entropy": {
+      "test_accuracy": 0.6666666666666666,
+      "feature_count": 16
+    },
+    "rgb": {
+      "test_accuracy": 0.75,
+      "feature_count": 222
+    },
+    "dct": {
+      "test_accuracy": 1.0,
+      "feature_count": 38
+    },
+    "noise": {
+      "test_accuracy": 0.8333333333333334,
+      "feature_count": 18
+    },
+    "without_glcm": {
+      "test_accuracy": 0.8333333333333334,
+      "feature_count": 294
+    },
+    "without_entropy": {
+      "test_accuracy": 0.8333333333333334,
+      "feature_count": 302
+    },
+    "without_rgb": {
+      "test_accuracy": 1.0,
+      "feature_count": 96
+    },
+    "without_dct": {
+      "test_accuracy": 0.8333333333333334,
+      "feature_count": 280
+    },
+    "without_noise": {
+      "test_accuracy": 0.8333333333333334,
+      "feature_count": 300
+    }
+  }
+}

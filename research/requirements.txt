@@ -1,0 +1,5 @@
+-r ../backend/requirements.txt
+nbclient>=0.10,<1
+ipykernel>=6,<8
+matplotlib>=3.9,<4
+seaborn>=0.13,<1

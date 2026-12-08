@@ -46,6 +46,8 @@ def validate(root: Path = ROOT, mode="real"):
             raise ValueError("Hash manifest tidak cocok")
         if mode == "real" and row.get("collection_method") != "whatsapp_standard" and row["label"] == "1":
             raise ValueError("Data positif asli harus dikumpulkan melalui whatsapp_standard")
+        if mode == "real" and row["label"] == "1" and any(row.get(k, "") in {"", "FILL_IN"} for k in ["whatsapp_version", "device", "collection_date"]):
+            raise ValueError("Lengkapi versi WhatsApp, perangkat, dan tanggal pengumpulan")
     if not rows or any(sorted(labels) != ["0", "1"] for labels in pairs.values()):
         raise ValueError("Setiap source_id memerlukan tepat satu referensi dan satu WhatsApp")
     return rows
@@ -73,7 +75,7 @@ def run():
     models = ROOT / "models" / args.mode
     models.mkdir(parents=True, exist_ok=True)
     (models / "feature_names.json").write_text(json.dumps(names, indent=2), encoding="utf-8")
-    (models / "feature_schema.json").write_text(json.dumps({"version": 1, "names": names, "patch_size": 256, "max_patches": 9}), encoding="utf-8")
+    (models / "feature_schema.json").write_text(json.dumps({"version": 2, "names": names, "patch_size": 256, "max_patches": 9}), encoding="utf-8")
     if args.action == "extract":
         return
     X = np.array([[r[n] for n in names] for r in records])
