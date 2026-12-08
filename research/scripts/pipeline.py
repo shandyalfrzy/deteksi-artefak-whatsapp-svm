@@ -21,8 +21,8 @@ sys.path.insert(0, str(ROOT / "backend"))
 from app.features import decode_image, extract  # noqa: E402
 
 
-def validate(root: Path = ROOT):
-    manifest = root / "dataset" / "manifest.csv"
+def validate(root: Path = ROOT, mode="real"):
+    manifest = root / "dataset" / ("manifest.csv" if mode == "real" else "simulated/manifest.csv")
     if not manifest.exists():
         raise ValueError("dataset/manifest.csv belum ada; kumpulkan pasangan citra asli dahulu")
     rows = list(csv.DictReader(manifest.open(encoding="utf-8", newline="")))
@@ -40,8 +40,13 @@ def validate(root: Path = ROOT):
         if digest in hashes:
             raise ValueError(f"Hash duplikat: {row['image_path']}")
         hashes.add(digest)
-        pairs.setdefault(row["source_id"], set()).add(row["label"])
-    if not rows or any(labels != {"0", "1"} for labels in pairs.values()):
+        labels = pairs.setdefault(row["source_id"], [])
+        labels.append(row["label"])
+        if row.get("sha256") and row["sha256"] != digest:
+            raise ValueError("Hash manifest tidak cocok")
+        if mode == "real" and row.get("collection_method") != "whatsapp_standard" and row["label"] == "1":
+            raise ValueError("Data positif asli harus dikumpulkan melalui whatsapp_standard")
+    if not rows or any(sorted(labels) != ["0", "1"] for labels in pairs.values()):
         raise ValueError("Setiap source_id memerlukan tepat satu referensi dan satu WhatsApp")
     return rows
 
@@ -51,9 +56,7 @@ def run():
     parser.add_argument("action", choices=["validate", "extract", "train"])
     parser.add_argument("--mode", choices=["real", "simulated"], default="real")
     args = parser.parse_args()
-    if args.mode != "real":
-        raise ValueError("Pelatihan simulasi memerlukan manifest terpisah; tidak boleh dicampur dengan data asli")
-    rows = validate()
+    rows = validate(mode=args.mode)
     print(f"Valid: {len(rows)} citra, {len(rows)//2} pasangan")
     if args.action == "validate":
         return
@@ -61,15 +64,16 @@ def run():
     for row in rows:
         features = extract(decode_image((ROOT / row["image_path"]).read_bytes()))
         records.append({"source_id": row["source_id"], "label": int(row["label"]), **features})
-    output = ROOT / "data" / "features"
+    output = ROOT / "data" / "features" / args.mode
     output.mkdir(parents=True, exist_ok=True)
     with (output / "features.csv").open("w", newline="", encoding="utf-8") as f:
         writer = csv.DictWriter(f, fieldnames=list(records[0]))
         writer.writeheader(); writer.writerows(records)
     names = list(features)
-    models = ROOT / "models"
-    models.mkdir(exist_ok=True)
+    models = ROOT / "models" / args.mode
+    models.mkdir(parents=True, exist_ok=True)
     (models / "feature_names.json").write_text(json.dumps(names, indent=2), encoding="utf-8")
+    (models / "feature_schema.json").write_text(json.dumps({"version": 1, "names": names, "patch_size": 256, "max_patches": 9}), encoding="utf-8")
     if args.action == "extract":
         return
     X = np.array([[r[n] for n in names] for r in records])
@@ -80,6 +84,9 @@ def run():
     train_val, test = next(GroupShuffleSplit(test_size=.2, random_state=42).split(X, y, groups))
     train, val_local = next(GroupShuffleSplit(test_size=.25, random_state=42).split(X[train_val], y[train_val], groups[train_val]))
     val = train_val[val_local]; train = train_val[train]
+    split_dir = ROOT / "data" / "splits" / args.mode
+    split_dir.mkdir(parents=True, exist_ok=True)
+    (split_dir / "groups.json").write_text(json.dumps({"train": sorted(set(groups[train])), "validation": sorted(set(groups[val])), "test": sorted(set(groups[test]))}), encoding="utf-8")
     definitions = {
         "svm": (Pipeline([("scaler", StandardScaler()), ("classifier", SVC(kernel="rbf", random_state=42))]),
                 {"classifier__C": [.1, 1, 10, 100], "classifier__gamma": ["scale", .001, .01, .1]}),
@@ -93,15 +100,20 @@ def run():
         search.fit(X[train], y[train], groups=groups[train])
         candidate = search.best_estimator_
         val_score = accuracy_score(y[val], candidate.predict(X[val]))
-        candidate.fit(X[np.r_[train, val]], y[np.r_[train, val]])
         predicted = candidate.predict(X[test])
         precision, recall, f1, _ = precision_recall_fscore_support(y[test], predicted, average="binary", zero_division=0)
         metrics[name] = {"validation_accuracy": val_score, "test_accuracy": accuracy_score(y[test], predicted),
                          "test_precision": precision, "test_recall": recall, "test_f1": f1,
                          "confusion_matrix": confusion_matrix(y[test], predicted).tolist(), "best_params": search.best_params_}
-        joblib.dump({"model": candidate, "feature_names": names, "mode": "real"}, models / f"{name}.joblib")
-    output = ROOT / "outputs"
-    output.mkdir(exist_ok=True)
+        from sklearn.metrics import roc_curve, roc_auc_score, balanced_accuracy_score
+        score = candidate.decision_function(X[test]) if hasattr(candidate, "decision_function") else candidate.predict_proba(X[test])[:, 1]
+        fpr, tpr, _ = roc_curve(y[test], score)
+        metrics[name].update(roc_auc=float(roc_auc_score(y[test], score)), balanced_accuracy=float(balanced_accuracy_score(y[test], predicted)),
+                             roc={"fpr": fpr.tolist(), "tpr": tpr.tolist()},
+                             misclassifications=[{"source_id": str(groups[i]), "actual": int(y[i]), "predicted": int(p)} for i, p in zip(test, predicted) if p != y[i]])
+        joblib.dump({"model": candidate, "feature_names": names, "mode": args.mode}, models / f"{name}.joblib")
+    output = ROOT / "outputs" / args.mode
+    output.mkdir(parents=True, exist_ok=True)
     (output / "metrics.json").write_text(json.dumps(metrics, indent=2), encoding="utf-8")
     print(json.dumps(metrics, indent=2))
 

@@ -10,5 +10,9 @@ dataset/whatsapp/*
 dataset/simulated/*
 data/features/*
 models/*.joblib
+models/**/*.joblib
+*.tsbuildinfo
+playwright-report/
+test-results/
 outputs/*
 !**/.gitkeep
