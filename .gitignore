@@ -1,0 +1,14 @@
+__pycache__/
+*.py[cod]
+.venv/
+node_modules/
+.next/
+.env.local
+dataset/source/*
+dataset/reference/*
+dataset/whatsapp/*
+dataset/simulated/*
+data/features/*
+models/*.joblib
+outputs/*
+!**/.gitkeep
