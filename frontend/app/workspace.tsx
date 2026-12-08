@@ -25,7 +25,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const [status, setStatus] = useState("Menghubungkan…");
   useEffect(() => {
     document.documentElement.dataset.theme =
-      localStorage.getItem("theme") || "dark";
+      localStorage.getItem("theme") || "light";
   }, []);
   useEffect(() => {
     fetch(`${api}/health`)
@@ -41,7 +41,11 @@ export function Shell({ children }: { children: React.ReactNode }) {
     <>
       <header className="topbar">
         <Link href="/" className="brand">
-          <ScanSearch /> TracePix
+          <span className="brand-mark">
+            <ScanSearch size={24} />
+          </span>{" "}
+          TracePix
+          <span className="brand-subtitle">THE IMAGE FORENSICS WORKBENCH</span>
         </Link>
         <span className="mode">{status}</span>
         <button
@@ -56,12 +60,15 @@ export function Shell({ children }: { children: React.ReactNode }) {
         </button>
       </header>
       <nav className="nav">
-        {links.map(([href, label]) => (
+        {links.map(([href, label], index) => (
           <Link
             key={href}
             className={path === href ? "active" : ""}
             href={href}
           >
+            <span className="nav-index" aria-hidden="true">
+              0{index + 1}
+            </span>
             {label}
           </Link>
         ))}

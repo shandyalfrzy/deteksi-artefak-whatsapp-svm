@@ -65,6 +65,10 @@ Linux: `export DATASET_MODE=simulated` sebelum menjalankan backend. Jangan jalan
 
 ## Halaman aplikasi
 
+Tampilan terbaru menggunakan neo-brutalism dengan Overview dan Analyzer terpisah. Lihat [audit kekurangan terhadap master prompt](docs/gap_audit.md) untuk status implementasi yang belum terpenuhi.
+
+![Overview TracePix](docs/screenshots/overview-light.png)
+
 | Rute | Kegunaan |
 |---|---|
 | `/` | Pengantar dan analisis cepat |

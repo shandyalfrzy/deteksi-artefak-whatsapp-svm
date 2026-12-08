@@ -8,6 +8,7 @@ const config = [
   {
     ignores: [
       ".next/**",
+      ".next-before-redesign/**",
       "next-env.d.ts",
       "playwright-report/**",
       "test-results/**",

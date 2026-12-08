@@ -3,6 +3,7 @@ __pycache__/
 .venv/
 node_modules/
 .next/
+.next-before-redesign/
 .env.local
 dataset/source/*
 dataset/reference/*

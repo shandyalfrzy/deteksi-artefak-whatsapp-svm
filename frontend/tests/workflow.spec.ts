@@ -6,12 +6,13 @@ test("navigation, theme, empty research state and lab controls", async ({
   await page.goto("/");
   await expect(
     page.getByRole("heading", {
-      name: "Temukan jejak yang tertinggal dalam citra.",
+      name: "Every image leaves a trace.",
     }),
   ).toBeVisible();
   await page.getByRole("button", { name: "Ganti tema" }).click();
-  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
-  await page.getByRole("link", { name: "Processing Lab" }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await page.getByRole("button", { name: "Ganti tema" }).click();
+  await page.getByRole("link", { name: "Processing Lab", exact: true }).click();
   await expect(
     page.getByRole("heading", { name: "Image Processing Lab" }),
   ).toBeVisible();
