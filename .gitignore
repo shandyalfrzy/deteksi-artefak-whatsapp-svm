@@ -1,6 +1,7 @@
 __pycache__/
 *.py[cod]
 .venv/
+.tracepix/
 node_modules/
 .next/
 .next-before-redesign/

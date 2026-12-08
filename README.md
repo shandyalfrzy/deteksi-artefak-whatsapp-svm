@@ -4,6 +4,20 @@
 
 ## Menjalankan
 
+**Windows: klik dua kali `RUN_TRACEPIX.bat` di folder utama.** Launcher menyiapkan dependensi yang belum ada, membuat model demo sintetis bila diperlukan, membangun frontend produksi, menunggu kedua server siap, lalu membuka browser. Pertama kali memerlukan internet dan dapat memakan beberapa menit. Biarkan jendela launcher terbuka; tekan `Ctrl+C` untuk menghentikan server yang diluncurkan dari jendela tersebut.
+
+Mode awal launcher adalah **SIMULATION MODE**. Server yang sudah aktif akan dipakai kembali bila identitas dan mode cocok. Port yang dipakai aplikasi lain atau backend dengan mode berbeda akan menghasilkan pesan yang jelas, tanpa menghentikan proses tersebut. Frontend dibangun ulang hanya saat berkas sumber berubah; tidak menjalankan development server dan production build secara bersamaan. Log startup berada di `.tracepix/backend.log` dan `.tracepix/frontend.log`.
+
+Pilihan dari PowerShell:
+
+```powershell
+.\RUN_TRACEPIX.bat
+.\RUN_TRACEPIX.bat -Mode real
+.\RUN_TRACEPIX.bat -Check
+```
+
+Linux/macOS: `sh run.sh` (mode simulasi), atau `DATASET_MODE=real sh run.sh`. Python 3.11+ dan Node.js/npm harus sudah terpasang. Jalur `.sh` disediakan; pengujian launcher pada sesi ini dilakukan di Windows. Perintah manual tetap tersedia di bawah.
+
 Butuh Python 3.11 dan Node.js. Dari root proyek:
 
 ```powershell
